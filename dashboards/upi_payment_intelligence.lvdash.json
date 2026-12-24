@@ -1,0 +1,3512 @@
+{
+  "datasets": [
+    {
+      "name": "kpis",
+      "displayName": "Latest snapshot KPIs",
+      "queryLines": [
+        "SELECT snapshot_date, total_transactions, app_success_rate_percent / 100.0 AS success_rate,\n",
+        " app_failure_count, app_pending_count, reconciled_success_count, outstanding_reversal_inr,\n",
+        " outstanding_refund_inr, overdue_reversal_count + overdue_refund_count AS overdue_cases\n",
+        " FROM upi_project.gold.vw_kpi_current"
+      ]
+    },
+    {
+      "name": "payments",
+      "displayName": "Payment facts",
+      "queryLines": [
+        "SELECT transaction_id, COALESCE(bank_id,'UNKNOWN') AS bank_id,\n",
+        "       COALESCE(transaction_type,'UNKNOWN') AS transaction_type,\n",
+        "       transaction_date_ist, snapshot_date, COALESCE(app_status,'MISSING_APP') AS app_status,\n",
+        "       COALESCE(failure_reason,'NO_REASON') AS failure_reason,\n",
+        "       payment_state, reconciliation_classification, review_flags,\n",
+        "       app_amount_inr, reversal_sla_status, reversal_due_date, reversal_delay_days,\n",
+        "       reversal_outstanding_inr, estimated_compensation_inr,\n",
+        "       CASE WHEN has_app THEN 1 ELSE 0 END AS app_flag,\n",
+        "       CASE WHEN has_app AND app_status='FAILED' THEN 1 ELSE 0 END AS failed_flag,\n",
+        "       CASE WHEN payment_state='AMOUNT_MISMATCH' THEN 1 ELSE 0 END AS mismatch_flag,\n",
+        "       CASE WHEN reconciliation_classification='DUPLICATE_SOURCE_RECORD' THEN 1 ELSE 0 END AS duplicate_flag,\n",
+        "       CASE WHEN payment_state='REVERSAL_OUTSTANDING' THEN 1 ELSE 0 END AS open_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='OPEN_OVERDUE' THEN 1 ELSE 0 END AS overdue_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='REVERSED_LATE' THEN 1 ELSE 0 END AS late_reversal_flag\n",
+        "FROM upi_project.gold.vw_payment_current"
+      ]
+    },
+    {
+      "name": "failure_cases",
+      "displayName": "Failed and reconciliation exception cases",
+      "queryLines": [
+        "SELECT transaction_id, COALESCE(bank_id,'UNKNOWN') AS bank_id,\n",
+        "       COALESCE(transaction_type,'UNKNOWN') AS transaction_type,\n",
+        "       transaction_date_ist, snapshot_date, COALESCE(app_status,'MISSING_APP') AS app_status,\n",
+        "       COALESCE(failure_reason,'NO_REASON') AS failure_reason,\n",
+        "       payment_state, reconciliation_classification, review_flags,\n",
+        "       app_amount_inr, reversal_sla_status, reversal_due_date, reversal_delay_days,\n",
+        "       reversal_outstanding_inr, estimated_compensation_inr,\n",
+        "       CASE WHEN has_app THEN 1 ELSE 0 END AS app_flag,\n",
+        "       CASE WHEN has_app AND app_status='FAILED' THEN 1 ELSE 0 END AS failed_flag,\n",
+        "       CASE WHEN payment_state='AMOUNT_MISMATCH' THEN 1 ELSE 0 END AS mismatch_flag,\n",
+        "       CASE WHEN reconciliation_classification='DUPLICATE_SOURCE_RECORD' THEN 1 ELSE 0 END AS duplicate_flag,\n",
+        "       CASE WHEN payment_state='REVERSAL_OUTSTANDING' THEN 1 ELSE 0 END AS open_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='OPEN_OVERDUE' THEN 1 ELSE 0 END AS overdue_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='REVERSED_LATE' THEN 1 ELSE 0 END AS late_reversal_flag\n",
+        "FROM upi_project.gold.vw_payment_current\n",
+        "WHERE (has_app AND app_status='FAILED')\n",
+        " OR payment_state NOT IN ('RECONCILED_SUCCESS','PENDING_NO_DEBIT')\n",
+        " OR reconciliation_classification='DUPLICATE_SOURCE_RECORD'\n",
+        " ORDER BY transaction_date_ist DESC, transaction_id"
+      ]
+    },
+    {
+      "name": "reversals",
+      "displayName": "Reversal cases",
+      "queryLines": [
+        "SELECT transaction_id, COALESCE(bank_id,'UNKNOWN') AS bank_id,\n",
+        "       COALESCE(transaction_type,'UNKNOWN') AS transaction_type,\n",
+        "       transaction_date_ist, snapshot_date, COALESCE(app_status,'MISSING_APP') AS app_status,\n",
+        "       COALESCE(failure_reason,'NO_REASON') AS failure_reason,\n",
+        "       payment_state, reconciliation_classification, review_flags,\n",
+        "       app_amount_inr, reversal_sla_status, reversal_due_date, reversal_delay_days,\n",
+        "       reversal_outstanding_inr, estimated_compensation_inr,\n",
+        "       CASE WHEN has_app THEN 1 ELSE 0 END AS app_flag,\n",
+        "       CASE WHEN has_app AND app_status='FAILED' THEN 1 ELSE 0 END AS failed_flag,\n",
+        "       CASE WHEN payment_state='AMOUNT_MISMATCH' THEN 1 ELSE 0 END AS mismatch_flag,\n",
+        "       CASE WHEN reconciliation_classification='DUPLICATE_SOURCE_RECORD' THEN 1 ELSE 0 END AS duplicate_flag,\n",
+        "       CASE WHEN payment_state='REVERSAL_OUTSTANDING' THEN 1 ELSE 0 END AS open_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='OPEN_OVERDUE' THEN 1 ELSE 0 END AS overdue_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='REVERSED_LATE' THEN 1 ELSE 0 END AS late_reversal_flag\n",
+        "FROM upi_project.gold.vw_payment_current\n",
+        "WHERE reversal_sla_status <> 'NOT_APPLICABLE'"
+      ]
+    },
+    {
+      "name": "overdue_reversals",
+      "displayName": "Overdue reversal detail",
+      "queryLines": [
+        "SELECT transaction_id, COALESCE(bank_id,'UNKNOWN') AS bank_id,\n",
+        "       COALESCE(transaction_type,'UNKNOWN') AS transaction_type,\n",
+        "       transaction_date_ist, snapshot_date, COALESCE(app_status,'MISSING_APP') AS app_status,\n",
+        "       COALESCE(failure_reason,'NO_REASON') AS failure_reason,\n",
+        "       payment_state, reconciliation_classification, review_flags,\n",
+        "       app_amount_inr, reversal_sla_status, reversal_due_date, reversal_delay_days,\n",
+        "       reversal_outstanding_inr, estimated_compensation_inr,\n",
+        "       CASE WHEN has_app THEN 1 ELSE 0 END AS app_flag,\n",
+        "       CASE WHEN has_app AND app_status='FAILED' THEN 1 ELSE 0 END AS failed_flag,\n",
+        "       CASE WHEN payment_state='AMOUNT_MISMATCH' THEN 1 ELSE 0 END AS mismatch_flag,\n",
+        "       CASE WHEN reconciliation_classification='DUPLICATE_SOURCE_RECORD' THEN 1 ELSE 0 END AS duplicate_flag,\n",
+        "       CASE WHEN payment_state='REVERSAL_OUTSTANDING' THEN 1 ELSE 0 END AS open_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='OPEN_OVERDUE' THEN 1 ELSE 0 END AS overdue_reversal_flag,\n",
+        "       CASE WHEN reversal_sla_status='REVERSED_LATE' THEN 1 ELSE 0 END AS late_reversal_flag\n",
+        "FROM upi_project.gold.vw_payment_current\n",
+        "WHERE reversal_sla_status='OPEN_OVERDUE' ORDER BY reversal_delay_days DESC, transaction_id"
+      ]
+    },
+    {
+      "name": "refunds",
+      "displayName": "Refund facts",
+      "queryLines": [
+        "SELECT refund_id, transaction_id, COALESCE(bank_id,'UNKNOWN') AS bank_id,\n",
+        "       COALESCE(merchant_id,'UNKNOWN') AS merchant_id,\n",
+        "       refund_requested_date_ist, refund_due_date, refund_delay_days, refund_sla_status,\n",
+        "       requested_amount_inr, refunded_amount_inr, refund_outstanding_inr,\n",
+        "       CASE WHEN refund_complete THEN 1 ELSE 0 END AS complete_flag,\n",
+        "       CASE WHEN refund_sla_status='OPEN_OVERDUE' THEN 1 ELSE 0 END AS overdue_refund_flag\n",
+        "FROM upi_project.gold.vw_refund_current"
+      ]
+    },
+    {
+      "name": "overdue_refunds",
+      "displayName": "Overdue refund detail",
+      "queryLines": [
+        "SELECT refund_id, transaction_id, COALESCE(bank_id,'UNKNOWN') AS bank_id,\n",
+        "       COALESCE(merchant_id,'UNKNOWN') AS merchant_id,\n",
+        "       refund_requested_date_ist, refund_due_date, refund_delay_days, refund_sla_status,\n",
+        "       requested_amount_inr, refunded_amount_inr, refund_outstanding_inr,\n",
+        "       CASE WHEN refund_complete THEN 1 ELSE 0 END AS complete_flag,\n",
+        "       CASE WHEN refund_sla_status='OPEN_OVERDUE' THEN 1 ELSE 0 END AS overdue_refund_flag\n",
+        "FROM upi_project.gold.vw_refund_current\n",
+        "WHERE refund_sla_status='OPEN_OVERDUE' ORDER BY refund_delay_days DESC, refund_id"
+      ]
+    },
+    {
+      "name": "bank_daily",
+      "displayName": "Bank per day monitoring",
+      "queryLines": [
+        "SELECT bank_id, transaction_date_ist, app_transactions, app_failure_count,\n",
+        "       app_failure_rate_percent / 100.0 AS failure_rate,\n",
+        "       baseline_failure_rate_percent / 100.0 AS baseline_rate,\n",
+        "       failure_rate_change_pp, baseline_app_transactions, baseline_observed_days, failure_spike_flag,\n",
+        "       CASE WHEN failure_spike_flag THEN 1 ELSE 0 END AS spike_flag\n",
+        "FROM upi_project.gold.vw_bank_daily_current\n",
+        "WHERE transaction_date_ist IS NOT NULL"
+      ]
+    },
+    {
+      "name": "spikes",
+      "displayName": "Flagged bank-day spikes",
+      "queryLines": [
+        "SELECT bank_id, transaction_date_ist, app_transactions, app_failure_count,\n",
+        "       app_failure_rate_percent / 100.0 AS failure_rate,\n",
+        "       baseline_failure_rate_percent / 100.0 AS baseline_rate,\n",
+        "       failure_rate_change_pp, baseline_app_transactions, baseline_observed_days, failure_spike_flag,\n",
+        "       CASE WHEN failure_spike_flag THEN 1 ELSE 0 END AS spike_flag\n",
+        "FROM upi_project.gold.vw_bank_daily_current\n",
+        "WHERE transaction_date_ist IS NOT NULL\n",
+        "\n",
+        "AND failure_spike_flag = TRUE ORDER BY failure_rate_change_pp DESC, bank_id"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive",
+      "displayName": "Executive Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "executive_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## UPI Payment Intelligence\n",
+                "\n",
+                "Latest successful Gold snapshot • Synthetic demonstration data • Amounts in INR"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "snapshot",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "snapshot_date",
+                      "expression": "`snapshot_date`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "snapshot_date",
+                    "displayName": "Snapshot Date"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Data as of",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_total_transactions",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "total_transactions",
+                      "expression": "`total_transactions`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_transactions",
+                  "displayName": "Total transactions",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Total transactions",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_success_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "success_rate",
+                      "expression": "`success_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "success_rate",
+                  "displayName": "App success rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "App success rate",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_app_failure_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "app_failure_count",
+                      "expression": "`app_failure_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "app_failure_count",
+                  "displayName": "App failures",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "App failures",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_app_pending_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "app_pending_count",
+                      "expression": "`app_pending_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "app_pending_count",
+                  "displayName": "App pending",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "App pending",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_outstanding_reversal_inr",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "outstanding_reversal_inr",
+                      "expression": "`outstanding_reversal_inr`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "outstanding_reversal_inr",
+                  "displayName": "Outstanding reversals",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Outstanding reversals",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_outstanding_refund_inr",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "outstanding_refund_inr",
+                      "expression": "`outstanding_refund_inr`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "outstanding_refund_inr",
+                  "displayName": "Outstanding refunds",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Outstanding refunds",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 7,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_overdue_cases",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "overdue_cases",
+                      "expression": "`overdue_cases`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "overdue_cases",
+                  "displayName": "Overdue cases",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Overdue cases",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_reconciled_success_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "reconciled_success_count",
+                      "expression": "`reconciled_success_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "reconciled_success_count",
+                  "displayName": "Fully reconciled successes",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Fully reconciled successes",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 7,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "app_status_pie",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "app_status",
+                      "expression": "`app_status`"
+                    },
+                    {
+                      "name": "transactions",
+                      "expression": "COALESCE(SUM(`app_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "transactions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "app_status",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "SUCCESS",
+                        "color": "#1B9E77"
+                      },
+                      {
+                        "value": "FAILED",
+                        "color": "#DB5759"
+                      },
+                      {
+                        "value": "PENDING",
+                        "color": "#E2A43B"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "title": "App transaction status",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 5,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_daily",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    },
+                    {
+                      "name": "failure_rate",
+                      "expression": "TRY_DIVIDE(SUM(`failed_flag`), SUM(`app_flag`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "transaction_date_ist",
+                  "displayName": "Transaction Date Ist",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "failure_rate",
+                  "displayName": "Failure Rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Daily app failure rate",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 10,
+            "width": 7,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_bank",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "failure_rate",
+                      "expression": "TRY_DIVIDE(SUM(`failed_flag`), SUM(`app_flag`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "bank_id",
+                  "displayName": "Bank Id",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "failure_rate",
+                  "displayName": "Failure Rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Failure rate by bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 12,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "failure_analysis",
+      "displayName": "Payment Failures",
+      "layout": [
+        {
+          "widget": {
+            "name": "fail_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Payment Failure Analysis\n",
+                "\n",
+                "Filter by bank, transaction day (IST) or UPI type. Detail table contains failure and reconciliation exception cases."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_bank",
+            "queries": [
+              {
+                "name": "fail_bank_payments",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "fail_bank_failure_cases",
+                "query": {
+                  "datasetName": "failure_cases",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "fail_bank_payments"
+                  },
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "fail_bank_failure_cases"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_date",
+            "queries": [
+              {
+                "name": "fail_date_payments",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "fail_date_failure_cases",
+                "query": {
+                  "datasetName": "failure_cases",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction date",
+                    "queryName": "fail_date_payments"
+                  },
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction date",
+                    "queryName": "fail_date_failure_cases"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Transaction date",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_type",
+            "queries": [
+              {
+                "name": "fail_type_payments",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "transaction_type",
+                      "expression": "`transaction_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "fail_type_failure_cases",
+                "query": {
+                  "datasetName": "failure_cases",
+                  "fields": [
+                    {
+                      "name": "transaction_type",
+                      "expression": "`transaction_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "transaction_type",
+                    "displayName": "UPI type",
+                    "queryName": "fail_type_payments"
+                  },
+                  {
+                    "fieldName": "transaction_type",
+                    "displayName": "UPI type",
+                    "queryName": "fail_type_failure_cases"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "UPI type",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_failures",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "failures",
+                      "expression": "COALESCE(SUM(`failed_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "failures",
+                  "displayName": "Failed transactions",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Failed transactions",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_failure_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "failure_rate",
+                      "expression": "TRY_DIVIDE(SUM(`failed_flag`), SUM(`app_flag`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "failure_rate",
+                  "displayName": "App failure rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "App failure rate",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_mismatch_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "mismatch_count",
+                      "expression": "COALESCE(SUM(`mismatch_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "mismatch_count",
+                  "displayName": "Amount mismatches",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Amount mismatches",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_duplicate_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "duplicate_count",
+                      "expression": "COALESCE(SUM(`duplicate_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "duplicate_count",
+                  "displayName": "Duplicate source records (transactions)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Duplicate source records (transactions)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_bank_chart",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "failure_rate",
+                      "expression": "TRY_DIVIDE(SUM(`failed_flag`), SUM(`app_flag`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "bank_id",
+                  "displayName": "Bank Id",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "failure_rate",
+                  "displayName": "Failure Rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "App failure rate by bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "fail_trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    },
+                    {
+                      "name": "failures",
+                      "expression": "COALESCE(SUM(`failed_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "transaction_date_ist",
+                  "displayName": "Transaction Date Ist",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "failures",
+                  "displayName": "Failures",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Daily failed transactions",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "class_chart",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "payments",
+                  "fields": [
+                    {
+                      "name": "payment_state",
+                      "expression": "`payment_state`"
+                    },
+                    {
+                      "name": "transactions",
+                      "expression": "COUNT(*)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "payment_state",
+                  "displayName": "Payment State",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "transactions",
+                  "displayName": "Transactions",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Payment reconciliation state",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "failed_detail",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "failure_cases",
+                  "fields": [
+                    {
+                      "name": "transaction_id",
+                      "expression": "`transaction_id`"
+                    },
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    },
+                    {
+                      "name": "app_status",
+                      "expression": "`app_status`"
+                    },
+                    {
+                      "name": "payment_state",
+                      "expression": "`payment_state`"
+                    },
+                    {
+                      "name": "failure_reason",
+                      "expression": "`failure_reason`"
+                    },
+                    {
+                      "name": "app_amount_inr",
+                      "expression": "`app_amount_inr`"
+                    },
+                    {
+                      "name": "review_flags",
+                      "expression": "`review_flags`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "transaction_id",
+                    "displayName": "Transaction Id"
+                  },
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank Id"
+                  },
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction Date Ist"
+                  },
+                  {
+                    "fieldName": "app_status",
+                    "displayName": "App Status"
+                  },
+                  {
+                    "fieldName": "payment_state",
+                    "displayName": "Payment State"
+                  },
+                  {
+                    "fieldName": "failure_reason",
+                    "displayName": "Failure Reason"
+                  },
+                  {
+                    "fieldName": "app_amount_inr",
+                    "displayName": "App Amount Inr",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "INR",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "review_flags",
+                    "displayName": "Review Flags"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Failure and reconciliation details",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "reversal_sla",
+      "displayName": "Reversal SLA",
+      "layout": [
+        {
+          "widget": {
+            "name": "rev_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Failed-payment Reversals\n",
+                "\n",
+                "Due dates and estimated compensation come from Phase 7. Estimates are not actual payouts."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_bank",
+            "queries": [
+              {
+                "name": "rev_bank_reversals",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "rev_bank_overdue_reversals",
+                "query": {
+                  "datasetName": "overdue_reversals",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "rev_bank_reversals"
+                  },
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "rev_bank_overdue_reversals"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_date",
+            "queries": [
+              {
+                "name": "rev_date_reversals",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "rev_date_overdue_reversals",
+                "query": {
+                  "datasetName": "overdue_reversals",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Payment date",
+                    "queryName": "rev_date_reversals"
+                  },
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Payment date",
+                    "queryName": "rev_date_overdue_reversals"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Payment date",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_type",
+            "queries": [
+              {
+                "name": "rev_type_reversals",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "transaction_type",
+                      "expression": "`transaction_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "rev_type_overdue_reversals",
+                "query": {
+                  "datasetName": "overdue_reversals",
+                  "fields": [
+                    {
+                      "name": "transaction_type",
+                      "expression": "`transaction_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "transaction_type",
+                    "displayName": "UPI type",
+                    "queryName": "rev_type_reversals"
+                  },
+                  {
+                    "fieldName": "transaction_type",
+                    "displayName": "UPI type",
+                    "queryName": "rev_type_overdue_reversals"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "UPI type",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_overdue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "overdue",
+                      "expression": "COALESCE(SUM(`overdue_reversal_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "overdue",
+                  "displayName": "Overdue reversals",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Overdue reversals",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_outstanding",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "outstanding",
+                      "expression": "COALESCE(SUM(`reversal_outstanding_inr`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "outstanding",
+                  "displayName": "Outstanding reversals",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Outstanding reversals",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_compensation",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "compensation",
+                      "expression": "COALESCE(SUM(`estimated_compensation_inr`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "compensation",
+                  "displayName": "Estimated compensation",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Estimated compensation",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_late",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "late",
+                      "expression": "COALESCE(SUM(`late_reversal_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "late",
+                  "displayName": "Late completed reversals",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Late completed reversals",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_sla",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "reversal_sla_status",
+                      "expression": "`reversal_sla_status`"
+                    },
+                    {
+                      "name": "transactions",
+                      "expression": "COUNT(*)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "transactions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "reversal_sla_status",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "OPEN_OVERDUE",
+                        "color": "#DB5759"
+                      },
+                      {
+                        "value": "REVERSED_LATE",
+                        "color": "#E2A43B"
+                      },
+                      {
+                        "value": "REVERSED_ON_TIME",
+                        "color": "#1B9E77"
+                      },
+                      {
+                        "value": "OPEN_WITHIN_SLA",
+                        "color": "#147D92"
+                      },
+                      {
+                        "value": "REVIEW_REQUIRED",
+                        "color": "#64748B"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "title": "Reversal SLA status",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 5,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_bank_chart",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reversals",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "outstanding_inr",
+                      "expression": "COALESCE(SUM(`reversal_outstanding_inr`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "bank_id",
+                  "displayName": "Bank Id",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "outstanding_inr",
+                  "displayName": "Outstanding Inr",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Outstanding amount by bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 7,
+            "width": 7,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "rev_details",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overdue_reversals",
+                  "fields": [
+                    {
+                      "name": "transaction_id",
+                      "expression": "`transaction_id`"
+                    },
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "transaction_type",
+                      "expression": "`transaction_type`"
+                    },
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    },
+                    {
+                      "name": "reversal_due_date",
+                      "expression": "`reversal_due_date`"
+                    },
+                    {
+                      "name": "reversal_delay_days",
+                      "expression": "`reversal_delay_days`"
+                    },
+                    {
+                      "name": "reversal_outstanding_inr",
+                      "expression": "`reversal_outstanding_inr`"
+                    },
+                    {
+                      "name": "estimated_compensation_inr",
+                      "expression": "`estimated_compensation_inr`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "transaction_id",
+                    "displayName": "Transaction Id"
+                  },
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank Id"
+                  },
+                  {
+                    "fieldName": "transaction_type",
+                    "displayName": "Transaction Type"
+                  },
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction Date Ist"
+                  },
+                  {
+                    "fieldName": "reversal_due_date",
+                    "displayName": "Reversal Due Date"
+                  },
+                  {
+                    "fieldName": "reversal_delay_days",
+                    "displayName": "Reversal Delay Days"
+                  },
+                  {
+                    "fieldName": "reversal_outstanding_inr",
+                    "displayName": "Reversal Outstanding Inr",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "INR",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "estimated_compensation_inr",
+                    "displayName": "Estimated Compensation Inr",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "INR",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Overdue reversal case queue",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "refund_sla",
+      "displayName": "Merchant Refunds",
+      "layout": [
+        {
+          "widget": {
+            "name": "ref_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Merchant Refund Intelligence\n",
+                "\n",
+                "Ordinary merchant refunds use the separate demo SLA policy. Calendar filter refers to refund request date."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_bank",
+            "queries": [
+              {
+                "name": "ref_bank_refunds",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ref_bank_overdue_refunds",
+                "query": {
+                  "datasetName": "overdue_refunds",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "ref_bank_refunds"
+                  },
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "ref_bank_overdue_refunds"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_date",
+            "queries": [
+              {
+                "name": "ref_date_refunds",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "refund_requested_date_ist",
+                      "expression": "`refund_requested_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ref_date_overdue_refunds",
+                "query": {
+                  "datasetName": "overdue_refunds",
+                  "fields": [
+                    {
+                      "name": "refund_requested_date_ist",
+                      "expression": "`refund_requested_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "refund_requested_date_ist",
+                    "displayName": "Request date",
+                    "queryName": "ref_date_refunds"
+                  },
+                  {
+                    "fieldName": "refund_requested_date_ist",
+                    "displayName": "Request date",
+                    "queryName": "ref_date_overdue_refunds"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Request date",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_merchant",
+            "queries": [
+              {
+                "name": "ref_merchant_refunds",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "merchant_id",
+                      "expression": "`merchant_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ref_merchant_overdue_refunds",
+                "query": {
+                  "datasetName": "overdue_refunds",
+                  "fields": [
+                    {
+                      "name": "merchant_id",
+                      "expression": "`merchant_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "merchant_id",
+                    "displayName": "Merchant",
+                    "queryName": "ref_merchant_refunds"
+                  },
+                  {
+                    "fieldName": "merchant_id",
+                    "displayName": "Merchant",
+                    "queryName": "ref_merchant_overdue_refunds"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Merchant",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_refund_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "refund_count",
+                      "expression": "COUNT(*)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "refund_count",
+                  "displayName": "Total refunds",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Total refunds",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_completed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "completed",
+                      "expression": "COALESCE(SUM(`complete_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "completed",
+                  "displayName": "Completed refunds",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Completed refunds",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_overdue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "overdue",
+                      "expression": "COALESCE(SUM(`overdue_refund_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "overdue",
+                  "displayName": "Overdue refunds",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Overdue refunds",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_outstanding",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "outstanding",
+                      "expression": "COALESCE(SUM(`refund_outstanding_inr`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "outstanding",
+                  "displayName": "Outstanding refunds",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Outstanding refunds",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_sla",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "refund_sla_status",
+                      "expression": "`refund_sla_status`"
+                    },
+                    {
+                      "name": "refund_count",
+                      "expression": "COUNT(*)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "refund_count",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "refund_sla_status",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "OPEN_OVERDUE",
+                        "color": "#DB5759"
+                      },
+                      {
+                        "value": "REFUNDED_ON_TIME",
+                        "color": "#1B9E77"
+                      },
+                      {
+                        "value": "REFUNDED_LATE",
+                        "color": "#E2A43B"
+                      },
+                      {
+                        "value": "OPEN_WITHIN_SLA",
+                        "color": "#147D92"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "title": "Refund SLA status",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 5,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_daily",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "refund_requested_date_ist",
+                      "expression": "`refund_requested_date_ist`"
+                    },
+                    {
+                      "name": "refund_count",
+                      "expression": "COUNT(*)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "refund_requested_date_ist",
+                  "displayName": "Refund Requested Date Ist",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "refund_count",
+                  "displayName": "Refund Count",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Daily refund requests",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 7,
+            "width": 7,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_bank_chart",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refunds",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "outstanding_inr",
+                      "expression": "COALESCE(SUM(`refund_outstanding_inr`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "bank_id",
+                  "displayName": "Bank Id",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "outstanding_inr",
+                  "displayName": "Outstanding Inr",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Refund balance by bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ref_details",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "overdue_refunds",
+                  "fields": [
+                    {
+                      "name": "refund_id",
+                      "expression": "`refund_id`"
+                    },
+                    {
+                      "name": "transaction_id",
+                      "expression": "`transaction_id`"
+                    },
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "merchant_id",
+                      "expression": "`merchant_id`"
+                    },
+                    {
+                      "name": "refund_requested_date_ist",
+                      "expression": "`refund_requested_date_ist`"
+                    },
+                    {
+                      "name": "refund_due_date",
+                      "expression": "`refund_due_date`"
+                    },
+                    {
+                      "name": "refund_delay_days",
+                      "expression": "`refund_delay_days`"
+                    },
+                    {
+                      "name": "refund_outstanding_inr",
+                      "expression": "`refund_outstanding_inr`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "refund_id",
+                    "displayName": "Refund Id"
+                  },
+                  {
+                    "fieldName": "transaction_id",
+                    "displayName": "Transaction Id"
+                  },
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank Id"
+                  },
+                  {
+                    "fieldName": "merchant_id",
+                    "displayName": "Merchant Id"
+                  },
+                  {
+                    "fieldName": "refund_requested_date_ist",
+                    "displayName": "Refund Requested Date Ist"
+                  },
+                  {
+                    "fieldName": "refund_due_date",
+                    "displayName": "Refund Due Date"
+                  },
+                  {
+                    "fieldName": "refund_delay_days",
+                    "displayName": "Refund Delay Days"
+                  },
+                  {
+                    "fieldName": "refund_outstanding_inr",
+                    "displayName": "Refund Outstanding Inr",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "INR",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Overdue refund case queue",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "bank_monitoring",
+      "displayName": "Bank Monitoring",
+      "layout": [
+        {
+          "widget": {
+            "name": "bank_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Bank Performance & Failure Spikes\n",
+                "\n",
+                "Spike flag uses the weighted preceding 7 calendar days and minimum-volume conditions, not the change alone. Missing payment dates are excluded here."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_filter",
+            "queries": [
+              {
+                "name": "bank_filter_bank_daily",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "bank_filter_spikes",
+                "query": {
+                  "datasetName": "spikes",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "bank_filter_bank_daily"
+                  },
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank",
+                    "queryName": "bank_filter_spikes"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_date",
+            "queries": [
+              {
+                "name": "bank_date_bank_daily",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "bank_date_spikes",
+                "query": {
+                  "datasetName": "spikes",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction day",
+                    "queryName": "bank_date_bank_daily"
+                  },
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction day",
+                    "queryName": "bank_date_spikes"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Transaction day",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_app_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "app_count",
+                      "expression": "COALESCE(SUM(`app_transactions`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "app_count",
+                  "displayName": "App transactions",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "App transactions",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_failures",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "failures",
+                      "expression": "COALESCE(SUM(`app_failure_count`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "failures",
+                  "displayName": "App failures",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "App failures",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_failure_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "failure_rate",
+                      "expression": "TRY_DIVIDE(SUM(`app_failure_count`), SUM(`app_transactions`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "failure_rate",
+                  "displayName": "Weighted failure rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Weighted failure rate",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_spike_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "spike_count",
+                      "expression": "COALESCE(SUM(`spike_flag`),0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "spike_count",
+                  "displayName": "Flagged bank-days",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Flagged bank-days",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    },
+                    {
+                      "name": "failure_rate",
+                      "expression": "`failure_rate`"
+                    },
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "transaction_date_ist",
+                  "displayName": "Transaction Date Ist",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "failure_rate",
+                  "displayName": "Failure Rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "bank_id",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "title": "Daily failure rate by bank",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_spikes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "spikes",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    },
+                    {
+                      "name": "app_transactions",
+                      "expression": "`app_transactions`"
+                    },
+                    {
+                      "name": "app_failure_count",
+                      "expression": "`app_failure_count`"
+                    },
+                    {
+                      "name": "failure_rate",
+                      "expression": "`failure_rate`"
+                    },
+                    {
+                      "name": "baseline_rate",
+                      "expression": "`baseline_rate`"
+                    },
+                    {
+                      "name": "failure_rate_change_pp",
+                      "expression": "`failure_rate_change_pp`"
+                    },
+                    {
+                      "name": "baseline_app_transactions",
+                      "expression": "`baseline_app_transactions`"
+                    },
+                    {
+                      "name": "baseline_observed_days",
+                      "expression": "`baseline_observed_days`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank Id"
+                  },
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction Date Ist"
+                  },
+                  {
+                    "fieldName": "app_transactions",
+                    "displayName": "App Transactions"
+                  },
+                  {
+                    "fieldName": "app_failure_count",
+                    "displayName": "App Failure Count"
+                  },
+                  {
+                    "fieldName": "failure_rate",
+                    "displayName": "Failure Rate",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "baseline_rate",
+                    "displayName": "Baseline Rate",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "failure_rate_change_pp",
+                    "displayName": "Failure Rate Change Pp",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "baseline_app_transactions",
+                    "displayName": "Baseline App Transactions"
+                  },
+                  {
+                    "fieldName": "baseline_observed_days",
+                    "displayName": "Baseline Observed Days"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Flagged bank-day incidents",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 12,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "bank_daily_detail",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_daily",
+                  "fields": [
+                    {
+                      "name": "bank_id",
+                      "expression": "`bank_id`"
+                    },
+                    {
+                      "name": "transaction_date_ist",
+                      "expression": "`transaction_date_ist`"
+                    },
+                    {
+                      "name": "app_transactions",
+                      "expression": "`app_transactions`"
+                    },
+                    {
+                      "name": "app_failure_count",
+                      "expression": "`app_failure_count`"
+                    },
+                    {
+                      "name": "failure_rate",
+                      "expression": "`failure_rate`"
+                    },
+                    {
+                      "name": "baseline_rate",
+                      "expression": "`baseline_rate`"
+                    },
+                    {
+                      "name": "failure_rate_change_pp",
+                      "expression": "`failure_rate_change_pp`"
+                    },
+                    {
+                      "name": "failure_spike_flag",
+                      "expression": "`failure_spike_flag`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "bank_id",
+                    "displayName": "Bank Id"
+                  },
+                  {
+                    "fieldName": "transaction_date_ist",
+                    "displayName": "Transaction Date Ist"
+                  },
+                  {
+                    "fieldName": "app_transactions",
+                    "displayName": "App Transactions"
+                  },
+                  {
+                    "fieldName": "app_failure_count",
+                    "displayName": "App Failure Count"
+                  },
+                  {
+                    "fieldName": "failure_rate",
+                    "displayName": "Failure Rate",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "baseline_rate",
+                    "displayName": "Baseline Rate",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "failure_rate_change_pp",
+                    "displayName": "Failure Rate Change Pp",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "failure_spike_flag",
+                    "displayName": "Failure Spike Flag"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Bank-day metrics and historical baseline",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}
